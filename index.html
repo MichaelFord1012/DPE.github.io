@@ -1,0 +1,48 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>支付通道（只读）</title><style>
+:root{--bg:#f4f6f9;--c:#fff;--t:#1b2433;--m:#5b6678;--b:#dfe4ec;--a:#2158d6;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#12151b;--c:#1b2230;--t:#e6e9ef;--m:#9aa5b8;--b:#2c3647}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:14px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}h2{margin:0}
+.w{max-width:1100px;margin:0 auto;padding:20px 16px}#q{width:100%;padding:12px 14px;font-size:16px;border:1px solid var(--b);border-radius:12px;background:var(--c);color:var(--t)}
+.chip{border:1px solid var(--b);background:var(--c);color:var(--t);border-radius:99px;padding:4px 12px;margin:3px 4px 3px 0;cursor:pointer;font-size:13px}.chip.on{background:var(--a);color:#fff;border-color:var(--a)}
+#g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:14px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:16px;padding:16px;cursor:pointer;box-shadow:0 1px 2px #0001}.card:hover{border-color:var(--a)}
+.av{width:42px;height:42px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:#e3ecff;color:#1c3f99;margin:2px 3px 2px 0}.tag.v{background:#ece7fb;color:#4a2fa0}.m{color:var(--m);font-size:12px}
+#o{position:fixed;inset:0;z-index:9}#bg{position:absolute;inset:0;background:#0006}#p{position:absolute;right:0;top:0;bottom:0;width:min(560px,100%);overflow:auto;background:var(--bg);padding:18px}
+section{background:var(--c);border:1px solid var(--b);border-radius:14px;padding:10px 14px;margin-top:12px}h3{margin:0 0 4px;font-size:12px;color:var(--m)}
+.row{display:grid;grid-template-columns:7.5rem 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--b)}.row span{color:var(--m)}
+.r{padding:8px 0;border-top:1px solid var(--b)}.mets{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.met{background:var(--bg);border-radius:8px;padding:4px 10px}.met small{display:block;color:var(--m);font-size:11px}
+.note{margin-top:6px;font-size:12px;color:var(--m);border-left:2px solid var(--b);padding-left:8px}#x{float:right;border:0;background:none;font-size:26px;color:var(--t);cursor:pointer}details{margin:6px 0}p{white-space:pre-wrap;margin:6px 0}
+</style></head><body><div class="w" id="gate"><h2>支付通道登记</h2><p class="m">数据保存在公司 OneDrive，本页面不会上传、也不保存任何数据。请选择已同步到本机的 <b>channels.json</b>。</p><button class="chip on" id="pick" style="font-size:15px;padding:8px 18px">选择数据文件</button> <button class="chip" id="re" hidden>重新载入上次文件</button><input id="fi" type="file" accept=".json,application/json" hidden><p class="m">也可以把 channels.json 直接拖进本页面。</p><p id="err" style="color:#dc2626"></p></div><div class="w" id="app" hidden><div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><h2>支付通道登记</h2><span class="m" id="at"></span><span class="m">只读页面</span><button class="chip" id="rl" style="margin-left:auto">重新载入</button></div>
+<input id="q" placeholder="搜索任何关键字：费率、3DS、T+3、巴西、USD…（多个词用空格）" style="margin-top:14px"><div id="ft" style="margin-top:10px"></div><div id="fc"></div><div class="m" id="n" style="margin-top:6px"></div><div id="g"></div></div>
+<div id="o" hidden><div id="bg"></div><aside id="p"></aside></div>
+<script id="d" type="application/json">null</script><script>
+let D,F,types,curs,sel,q='',HND=null,LM=0;const $=s=>document.querySelector(s);
+const arr=v=>Array.isArray(v)?v:String(v||'').split(/[,，、]\s*/).filter(Boolean),txt=v=>Array.isArray(v)?v.map(txt).join(' '):v&&typeof v==='object'?Object.values(v).join(' '):String(v??'');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),hue=s=>[...s].reduce((a,c)=>a+c.charCodeAt(0),0)*37%360;
+const ST={'已接入':'#16a34a','测试中':'#d97706','洽谈中':'#2563eb','暂停':'#6b7280','已下线':'#dc2626'};
+const MODS=[['payin','Payin 收款'],['payout','Payout 付款'],['settlement','结算'],['fx','兑换'],['','未分类']],MET=[['rate','费率'],['fixed_fee','固定费'],['min_fee','最低'],['cycle','周期'],['limit','限额']],GR=['基本信息','费用与结算','限额与规则','接入与资质','其他'];
+function chips(el,list,set){el.innerHTML=list.map(x=>`<button class="chip${set.has(x)?' on':''}" data-v="${esc(x)}">${esc(x)}</button>`).join('');el.onclick=e=>{const v=e.target.dataset.v;if(v===undefined)return;set.has(v)?set.delete(v):set.add(v);chips(el,list,set);render()}}
+function render(){const ts=q.toLowerCase().split(/\s+/).filter(Boolean),L=D.channels.filter(c=>ts.every(t=>c._s.includes(t))&&(!sel.t.size||arr(c.data.channel_type).some(x=>sel.t.has(x)))&&(!sel.c.size||arr(c.data.currencies).some(x=>sel.c.has(x))));
+ $('#n').textContent='显示 '+L.length+' / '+D.channels.length+' 个';
+ $('#g').innerHTML=L.map(c=>{const d=c.data,s=txt(d.status),cu=arr(d.currencies);return `<div class="card" data-i="${D.channels.indexOf(c)}"><div style="display:flex;gap:12px;align-items:center"><div class="av" style="background:linear-gradient(135deg,hsl(${hue(c.name)} 60% 52%),hsl(${(hue(c.name)+30)%360} 60% 38%))">${esc(c.name.trim()[0]||'')}</div><div><b>${esc(c.name)}</b><div class="m"><span style="color:${ST[s]||'#9ca3af'}">●</span> ${esc(s||'未设置状态')}</div></div></div><div style="margin-top:10px">${arr(d.channel_type).map(t=>`<span class="tag v">${esc(t)}</span>`).join('')}</div><div>${cu.slice(0,5).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${cu.length>5?`<span class="m">+${cu.length-5}</span>`:''}</div><div class="m" style="margin-top:6px">${esc(txt(d.countries))} ${esc(txt(d.payment_methods))}</div></div>`}).join('')||'<p class="m">没有符合条件的通道</p>'}
+function show(i){const c=D.channels[i],d=c.data;let h=`<button id="x">×</button><h2>${esc(c.name)}</h2><div class="m">${esc(txt(d.status))}</div>`+arr(d.channel_type).map(t=>`<span class="tag v">${esc(t)}</span>`).join('');
+ for(const [m,t] of MODS){const rs=(d.rate_items||[]).filter(r=>(r.module||'')===m);if(!rs.length)continue;h+=`<section><h3>${t}</h3>`+rs.map(r=>`<div class="r"><b>${esc(r.name||'（未命名）')}</b> ${r.currency?`<span class="tag">${esc(r.currency)}</span>`:''}<div class="mets">${MET.filter(([k])=>r[k]).map(([k,l])=>`<div class="met"><small>${l}</small><b>${esc(r[k])}</b></div>`).join('')}</div>${r.note?`<div class="note">备注：${esc(r.note)}</div>`:''}</div>`).join('')+'</section>'}
+ for(const g of GR){const fs=D.fields.filter(f=>(GR.includes(f.grp)?f.grp:'其他')===g&&f.key!=='channel_type'&&f.key!=='status'&&txt(d[f.key]));if(!fs.length)continue;h+=`<section><h3>${g}</h3>`+fs.map(f=>`<div class="row"><span>${esc(f.label)}</span><div>${f.type==='tags'?arr(d[f.key]).map(t=>`<span class="tag">${esc(t)}</span>`).join(' '):`<span style="color:inherit;white-space:pre-wrap">${esc(txt(d[f.key]))}</span>`}</div></div>`).join('')+'</section>'}
+ if(c.extras.length)h+='<section><h3>其他规则</h3>'+c.extras.map(e=>`<details><summary>${esc(e.title)}</summary><p>${esc(e.content)}</p></details>`).join('')+'</section>';
+ $('#p').innerHTML=h;$('#o').hidden=false;$('#x').onclick=()=>$('#o').hidden=true}
+$('#q').oninput=e=>{q=e.target.value;render()};$('#bg').onclick=()=>$('#o').hidden=true;$('#g').onclick=e=>{const c=e.target.closest('.card');if(c)show(+c.dataset.i)};
+function init(data,keep){D=data;F=Object.fromEntries(D.fields.map(f=>[f.key,f]));
+ D.channels.forEach(c=>c._s=(c.name+' '+Object.values(c.data).map(txt).join(' ')+' '+c.extras.map(e=>e.title+' '+e.content).join(' ')).toLowerCase());
+ types=F.channel_type?JSON.parse(F.channel_type.options||'[]'):[];curs=[...new Set(D.channels.flatMap(c=>arr(c.data.currencies)))].sort();if(!keep||!sel){sel={t:new Set(),c:new Set()};q='';$('#q').value=''}
+ $('#at').textContent='更新于 '+D.at;$('#gate').hidden=true;$('#app').hidden=false;chips($('#ft'),types,sel.t);chips($('#fc'),curs,sel.c);render()}
+const H={get:()=>new Promise(r=>{try{const o=indexedDB.open('ws',1);o.onupgradeneeded=()=>o.result.createObjectStore('h');o.onsuccess=()=>{const g=o.result.transaction('h').objectStore('h').get('f');g.onsuccess=()=>r(g.result);g.onerror=()=>r()};o.onerror=()=>r()}catch(e){r()}}),
+ set:h=>{try{const o=indexedDB.open('ws',1);o.onupgradeneeded=()=>o.result.createObjectStore('h');o.onsuccess=()=>o.result.transaction('h','readwrite').objectStore('h').put(h,'f')}catch(e){}}};
+async function loadFile(f){try{LM=f.lastModified;init(JSON.parse(await f.text()))}catch(e){$('#err').textContent='文件格式不对：'+e.message}}
+async function reopen(){const h=await H.get();if(h&&await h.requestPermission({mode:'read'})==='granted'){HND=h;loadFile(await h.getFile())}else $('#gate').hidden=false}
+$('#pick').onclick=async()=>{if(window.showOpenFilePicker){try{const [h]=await showOpenFilePicker({types:[{description:'JSON',accept:{'application/json':['.json']}}]});H.set(h);HND=h;loadFile(await h.getFile())}catch(e){}}else $('#fi').click()};
+$('#fi').onchange=e=>e.target.files[0]&&loadFile(e.target.files[0]);$('#re').onclick=reopen;$('#rl').onclick=async()=>{(await H.get())?reopen():($('#app').hidden=true,$('#gate').hidden=false)};
+H.get().then(h=>{if(h)$('#re').hidden=false});document.body.ondragover=e=>e.preventDefault();document.body.ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)loadFile(f)};
+setInterval(async()=>{if(!HND||document.hidden)return;try{const f=await HND.getFile();if(f.lastModified!==LM){LM=f.lastModified;init(JSON.parse(await f.text()),true)}}catch(e){}},8000);
+const raw=document.getElementById('d').textContent.trim();if(raw&&raw!=='null')init(JSON.parse(raw));
+</script></body></html>
